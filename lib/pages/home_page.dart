@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:pertemuan10_2306085/models/product_model.dart';
+import 'package:pertemuan10_2306085/pages/product_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'login_page.dart';
+import '../models/product_model.dart';
+import '../widgets/product_card.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -12,10 +14,8 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   String username = '';
-
   List<ProductModel> products = [];
-
-
+  int totalProducts = 0;
 
   @override
   void initState() {
@@ -25,24 +25,16 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> loadProducts() async {
-  final prefs = await SharedPreferences.getInstance();
+    final prefs = await SharedPreferences.getInstance();
+    List<String> productlist = prefs.getStringList('products') ?? [];
+    totalProducts = productlist.length; // Update totalProducts sebelum
+    setState(() {
+      products = productlist
+          .map((json) => ProductModel.fromJson(json))
+          .toList();
+    });
+  }
 
-  List<String> productList =
-      prefs.getStringList('products') ?? [];
-
-  setState(() {
-    products = productList
-        .map((item) => ProductModel.fromJson(item))
-        .toList();
-  });
-}
-
-Future<void> saveProducts() async {
-  final prefs = await SharedPreferences.getInstance();
-  List<String> productList =
-      products.map((item) => item.toJson()).toList();
-  await prefs.setStringList('products', productList);
-}
 
   Future<void> getUser() async {
     final prefs = await SharedPreferences.getInstance();
@@ -63,157 +55,12 @@ Future<void> saveProducts() async {
 
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: (_) => const LoginPage(),
-      ),
+      MaterialPageRoute(builder: (_) => const LoginPage()),
     );
   }
-
-  Future<void> addProduct(ProductModel product) async {
-    setState(() {
-      products.add(product);
-    });
-
-    await saveProducts();
-
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Produk berhasil ditambahkan"),
-        backgroundColor: Colors.green,
-      ),
-    );
-  }
-
-  Future<void> updateProduct(int index, ProductModel product) async {
-    setState(() {
-      products[index] = product;
-    });
-
-    await saveProducts();
-
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Produk berhasil diupdate"),
-        backgroundColor: Colors.blue,
-      ),
-    );
-  }
-
-  Future<void> deleteProduct(int index) async {
-    setState(() {
-      products.removeAt(index);
-    });
-
-    await saveProducts();
-
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Produk berhasil dihapus"),
-        backgroundColor: Colors.red,
-      ),
-    );
-  }
-
-void showForm({ProductModel? product, int? index}) {
-  TextEditingController nameController = TextEditingController(
-    text: product?.name ?? "",
-  );
-
-  TextEditingController descriptionController = TextEditingController(
-    text: product?.description ?? "",
-  );
-
-  TextEditingController priceController = TextEditingController(
-    text: product?.price.toString() ?? "",
-  );
-
-  showDialog(
-    context: context,
-    builder: (_) => AlertDialog(
-      title: Text(
-        product == null ? "Tambah Produk" : "Edit Produk",
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: nameController,
-            decoration: const InputDecoration(
-              labelText: "Nama",
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: descriptionController,
-            decoration: const InputDecoration(
-              labelText: "Deskripsi",
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: priceController,
-            decoration: const InputDecoration(
-              labelText: "Harga",
-              border: OutlineInputBorder(),
-            ),
-            keyboardType: TextInputType.number,          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text("Batal"),
-        ),
-        ElevatedButton(
-          onPressed: () {
-            if (nameController.text.isEmpty ||
-                descriptionController.text.isEmpty ||
-                priceController.text.isEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text("Semua field harus diisi"),
-                  backgroundColor: Colors.red,
-                ),
-              );
-              return;
-            }
-
-            final newProduct = ProductModel(
-              id: product?.id ??
-                  DateTime.now().millisecondsSinceEpoch.toString(),
-              name: nameController.text,
-              description: descriptionController.text,
-              price: double.parse(priceController.text),
-            );
-
-            if (product == null) {
-              addProduct(newProduct);
-            } else {
-              updateProduct(index!, newProduct);
-            }
-
-            Navigator.pop(context);
-          },
-          child: const Text("Simpan"),
-        ),
-      ],
-    ),
-  );
-}
-
-  
 
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
       backgroundColor: const Color(0xFFEFEFEF),
 
@@ -222,194 +69,177 @@ void showForm({ProductModel? product, int? index}) {
           padding: const EdgeInsets.all(16.0),
 
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+
             children: [
               Container(
                 height: 100,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 15,
                   vertical: 12,
-            ),
-
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(15),
-
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black12,
-                  blurRadius: 10,
-                  offset: Offset(0, 5),
-                ),
-              ],
-            ),
-
-            child: Row(
-              children: [
-
-                const CircleAvatar(
-                  radius: 28,
-                  backgroundImage: NetworkImage(
-                    'https://picsum.photos/200',
-                  ),
                 ),
 
-                const SizedBox(width: 15),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(15),
 
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment.start,
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black12,
+                      blurRadius: 10,
+                      offset: Offset(0, 5),
+                    ),
+                  ],
+                ),
 
-                    mainAxisAlignment:
-                        MainAxisAlignment.center,
-
-                    children: [
-
-                      Text(
-                        "Hai, Selamat Datang",
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey[600],
-                        ),
+                child: Row(
+                  children: [
+                    const CircleAvatar(
+                      radius: 28,
+                      backgroundImage: NetworkImage(
+                        'https://picsum.photos/200',
                       ),
+                    ),
 
-                      const SizedBox(height: 5),
+                    const SizedBox(width: 15),
 
-                      Row(
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+
+                        mainAxisAlignment: MainAxisAlignment.center,
+
                         children: [
-
                           Text(
-                            username,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
+                            "Hai, Selamat Datang",
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey[600],
                             ),
                           ),
 
-                          const SizedBox(width: 6),
+                          const SizedBox(height: 5),
 
-                          const Icon(
-                            Icons.verified,
-                            color: Colors.green,
-                            size: 20,
+                          Row(
+                            children: [
+                              Text(
+                                username,
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+
+                              const SizedBox(width: 6),
+
+                              const Icon(
+                                Icons.verified,
+                                color: Colors.green,
+                                size: 20,
+                              ),
+                            ],
                           ),
                         ],
                       ),
+                    ),
+
+                    GestureDetector(
+                      onTap: logout,
+
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(15),
+
+                          boxShadow: const [
+                            BoxShadow(color: Colors.black12, blurRadius: 8),
+                          ],
+                        ),
+
+                        child: const Icon(
+                          Icons.logout,
+                          size: 28,
+                          color: Colors.red,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(15),
+
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Colors.black12,
+                        blurRadius: 10,
+                        offset: Offset(0, 5),
+                      ),
                     ],
                   ),
-                ),
 
-                GestureDetector(
-                  onTap: logout,
-
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius:
-                          BorderRadius.circular(15),
-
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Colors.black12,
-                          blurRadius: 8,
-                        ),
-                      ],
-                    ),
-
-                    child: const Icon(
-                      Icons.logout,
-                      size: 28,
-                      color: Colors.red,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () => showForm(),
-                  icon: const Icon(Icons.add),
-                  label: const Text("Tambah Produk"),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 20),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Total Produk: $totalProducts',
+                            style: TextStyle(fontSize: 14),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const ProductPage(),
+                                ),
+                              ).then((_) {
+                                loadProducts();
+                              });
+                            },
+                            child: Text("Link Selengkapnya"),
+                          ),
+                        ],
+                      ),
+                      Expanded(
+                        child: products.isEmpty
+                            ? const Center(
+                                child: Text(
+                                  'Belum ada Product.',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                              )
+                            : ListView.builder(
+                                itemCount: products.length,
+                                itemBuilder: (context, index) {
+                                  final product = products[index];
+                                  return ProductCard(
+                                    product: product,
+                                    onTap: () {},
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ],
           ),
-          SizedBox(height: 20),
-          Expanded(
-            child: products.isEmpty
-                ? const Center(
-                    child: Text("Belum ada produk"),
-                  )
-                : ListView.builder(
-                    itemCount: products.length,
-                    itemBuilder: (context, index) {
-                      final product = products[index];
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.all(15),
-                          title: Text(
-                            product.name,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 5),
-                              Text("Rp ${product.price.toStringAsFixed(0)}"),
-                              const SizedBox(height: 5),
-                              Text(product.description),
-                              const SizedBox(height: 10),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  ElevatedButton.icon(
-                                    onPressed: () =>
-                                        showForm(product: product, index: index),
-                                    icon: const Icon(Icons.edit),
-                                    label: const Text("Edit"),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.blue,
-                                      foregroundColor: Colors.white,
-                                    ),
-                                  ),
-                                  ElevatedButton.icon(
-                                    onPressed: () => deleteProduct(index),
-                                    icon: const Icon(Icons.delete),
-                                    label: const Text("Hapus"),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.red,
-                                      foregroundColor: Colors.white,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          )
-            ]
-          )
         ),
       ),
     );
